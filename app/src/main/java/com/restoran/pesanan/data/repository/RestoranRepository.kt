@@ -32,6 +32,9 @@ class RestoranRepository(
     private val logTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'WIB'")
         .withZone(ZoneId.of("Asia/Jakarta"))
 
+    suspend fun getMenu(): ApiResult<List<MenuItem>> {
+        return execute("GET menu.php", { serviceProvider().getMenu() }) { it.data }
+    }
 
     private suspend fun <T, R> execute(
         endpointLabel: String,
