@@ -300,6 +300,43 @@ class RestoranViewModel(
         }
     }
 
+    // --- Detail & Update Status ---
+
+    fun loadDetailPesanan(id: String) {
+        val trimmedId = id.trim()
+        if (trimmedId.isEmpty()) {
+            _detailState.update { it.copy(error = "Masukkan ID pesanan terlebih dahulu.") }
+            return
+        }
+        viewModelScope.launch {
+            _detailState.update {
+                it.copy(
+                    orderId = trimmedId,
+                    isLoading = true,
+                    error = null,
+                    statusMessage = null
+                )
+            }
+            when (val res = repository.getDetailPesanan(trimmedId)) {
+                is ApiResult.Success -> {
+                    _detailState.update {
+                        it.copy(
+                            orderId = res.data.id,
+                            detail = res.data,
+                            isLoading = false,
+                            error = null
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    _detailState.update {
+                        it.copy(isLoading = false, error = res.message)
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
