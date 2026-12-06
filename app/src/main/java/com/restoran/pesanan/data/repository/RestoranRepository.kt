@@ -71,6 +71,59 @@ class RestoranRepository(
         }) { it.data }
     }
 
+    /**
+     * Mengambil seluruh halaman pesanan untuk satu tanggal WIB (tanggal_awal == tanggal_akhir),
+     * men-deduplikasi berdasarkan ID, lalu mengambil detail pesanan berstatus "selesai"
+     * untuk menghitung total_rupiah. Jika ada halaman atau detail yang gagal, langsung gagal
+     * agar statistik parsial tidak dianggap lengkap.
+     */
+    suspend fun ambilStatistikHarian(tanggalYyyyMmDd: String): ApiResult<StatistikHarian> {
+        val uniqueOrders = LinkedHashMap<String, PesananSummary>()
+        var cursor: String? = null
+
+        while (true) {
+            when (val page = getDaftarPesanan(
+                sebelum = cursor,
+                tanggalAwal = tanggalYyyyMmDd,
+                tanggalAkhir = tanggalYyyyMmDd
+            )) {
+                is ApiResult.Error -> return page
+                is ApiResult.Success -> {
+                    for (order in page.data.data) {
+                        uniqueOrders.putIfAbsent(order.id, order)
+                    }
+                    val next = page.data.sebelumBerikutnya
+                    if (next.isNullOrBlank() || next == cursor) {
+                        break
+                    }
+                    cursor = next
+                }
+            }
+        }
+
+        val finishedTotals = mutableMapOf<String, Long>()
+        for (order in uniqueOrders.values) {
+            if (order.status == "selesai") {
+                when (val detail = getDetailPesanan(order.id)) {
+                    is ApiResult.Error -> return ApiResult.Error(
+                        httpCode = detail.httpCode,
+                        message = "Gagal memuat rincian pesanan #${order.id} untuk statistik: ${detail.message}"
+                    )
+                    is ApiResult.Success -> {
+                        finishedTotals[order.id] = detail.data.totalRupiah
+                    }
+                }
+            }
+        }
+
+        val stats = OrderValidator.computeDailyStats(
+            tanggal = tanggalYyyyMmDd,
+            orders = uniqueOrders.values.toList(),
+            finishedTotalsById = finishedTotals
+        )
+        return ApiResult.Success(data = stats, httpCode = 200)
+    }
+
     private suspend fun <T, R> execute(
         endpointLabel: String,
         call: suspend () -> Response<T>,
