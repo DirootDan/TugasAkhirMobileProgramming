@@ -23,4 +23,22 @@ interface RestoranApiService {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: BuatPesananRequest
     ): Response<PesananDetailResponse>
+
+    @GET("pesanan.php")
+    suspend fun getDaftarPesanan(
+        @Query("sebelum") sebelum: String? = null,
+        @Query("tanggal_awal") tanggalAwal: String? = null,
+        @Query("tanggal_akhir") tanggalAkhir: String? = null
+    ): Response<PesananListResponse>
+
+    @GET("pesanan.php")
+    suspend fun getDetailPesanan(
+        @Query("id") id: String
+    ): Response<PesananDetailResponse>
+
+    @PATCH("pesanan.php")
+    suspend fun updateStatus(
+        @Query("id") id: String,
+        @Body body: UpdateStatusRequest
+    ): Response<PesananDetailResponse>
 }
