@@ -204,6 +204,61 @@ class RestoranViewModel(
         }
     }
 
+    fun submitPesanan() {
+        val current = _buatPesananState.value
+        if (current.isSubmitting) return
+
+        val rawItems = current.quantities.entries
+            .filter { it.value > 0 }
+            .map { PesananItemRequest(kodeMakanan = it.key, jumlahPorsi = it.value) }
+
+        when (val validation = OrderValidator.validateAndNormalizeOrder(current.nomorMeja, rawItems)) {
+            is ValidationResult.Invalid -> {
+                _buatPesananState.update { it.copy(validationError = validation.message) }
+                return
+            }
+            is ValidationResult.Valid -> {
+                val request = BuatPesananRequest(
+                    nomorMeja = validation.nomorMeja,
+                    items = validation.items
+                )
+                viewModelScope.launch {
+                    _buatPesananState.update {
+                        it.copy(isSubmitting = true, validationError = null, submitError = null)
+                    }
+                    when (val res = repository.buatPesanan(current.idempotencyKey, request)) {
+                        is ApiResult.Success -> {
+                            _buatPesananState.update {
+                                it.copy(
+                                    isSubmitting = false,
+                                    lastResult = res.data,
+                                    lastHttpCode = res.httpCode,
+                                    submitError = null
+                                )
+                            }
+                            loadRiwayat(reset = true)
+                        }
+                        is ApiResult.Error -> {
+                            // Pertahankan idempotencyKey agar pengiriman ulang tidak membuat duplikat
+                            _buatPesananState.update {
+                                it.copy(
+                                    isSubmitting = false,
+                                    submitError = res.message
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun resetBuatPesananUntukTransaksiBaru() {
+        _buatPesananState.value = BuatPesananUiState(
+            idempotencyKey = UUID.randomUUID().toString()
+        )
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
