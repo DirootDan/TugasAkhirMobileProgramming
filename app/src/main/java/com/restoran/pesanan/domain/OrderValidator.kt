@@ -68,4 +68,43 @@ object OrderValidator {
         "diproses" -> listOf("selesai")
         else -> emptyList()
     }
+
+    fun computeDailyStats(
+        tanggal: String,
+        orders: List<PesananSummary>,
+        finishedTotalsById: Map<String, Long>
+    ): StatistikHarian {
+        val uniqueOrders = LinkedHashMap<String, PesananSummary>()
+        for (order in orders) {
+            uniqueOrders.putIfAbsent(order.id, order)
+        }
+
+        var baru = 0
+        var diproses = 0
+        var selesai = 0
+        var dibatalkan = 0
+        var totalSelesai = 0L
+
+        for (order in uniqueOrders.values) {
+            when (order.status) {
+                "baru" -> baru++
+                "diproses" -> diproses++
+                "selesai" -> {
+                    selesai++
+                    totalSelesai += finishedTotalsById[order.id] ?: 0L
+                }
+                "dibatalkan" -> dibatalkan++
+            }
+        }
+
+        return StatistikHarian(
+            tanggal = tanggal,
+            totalPesanan = uniqueOrders.size,
+            jumlahBaru = baru,
+            jumlahDiproses = diproses,
+            jumlahSelesai = selesai,
+            jumlahDibatalkan = dibatalkan,
+            totalRupiahSelesai = totalSelesai
+        )
+    }
 }
