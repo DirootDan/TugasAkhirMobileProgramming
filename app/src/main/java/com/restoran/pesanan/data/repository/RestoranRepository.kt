@@ -1,0 +1,90 @@
+package com.restoran.pesanan.data.repository
+
+import com.google.gson.Gson
+import com.restoran.pesanan.data.model.BuatPesananRequest
+import com.restoran.pesanan.data.model.ErrorResponse
+import com.restoran.pesanan.data.model.MenuItem
+import com.restoran.pesanan.data.model.PesananDetail
+import com.restoran.pesanan.data.model.PesananListResponse
+import com.restoran.pesanan.data.model.PesananSummary
+import com.restoran.pesanan.data.model.StatistikHarian
+import com.restoran.pesanan.data.model.UpdateStatusRequest
+import com.restoran.pesanan.data.remote.ApiClientFactory
+import com.restoran.pesanan.data.remote.RestoranApiService
+import com.restoran.pesanan.domain.OrderValidator
+import retrofit2.Response
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+sealed class ApiResult<out T> {
+    data class Success<T>(val data: T, val httpCode: Int) : ApiResult<T>()
+    data class Error(val httpCode: Int?, val message: String) : ApiResult<Nothing>()
+}
+
+class RestoranRepository(
+    private val serviceProvider: () -> RestoranApiService
+) {
+    constructor(apiClientFactory: ApiClientFactory) : this({ apiClientFactory.getService() })
+
+    private val gson = Gson()
+    private val logTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'WIB'")
+        .withZone(ZoneId.of("Asia/Jakarta"))
+
+
+    private suspend fun <T, R> execute(
+        endpointLabel: String,
+        call: suspend () -> Response<T>,
+        transform: (T) -> R
+    ): ApiResult<R> {
+        return try {
+            val response = call()
+            if (response.isSuccessful) {
+                val body = response.body()
+                if (body != null) {
+                    ApiResult.Success(data = transform(body), httpCode = response.code())
+                } else {
+                    ApiResult.Error(response.code(), "Respons server kosong.")
+                }
+            } else {
+                val serverMessage = parseErrorMessage(response.errorBody()?.string())
+                ApiResult.Error(
+                    httpCode = response.code(),
+                    message = formatHttpError(response.code(), serverMessage, endpointLabel)
+                )
+            }
+        } catch (_: IllegalArgumentException) {
+            ApiResult.Error(null, "URL API tidak valid. Periksa alamat server di pengaturan akun.")
+        } catch (_: IOException) {
+            ApiResult.Error(null, "Koneksi ke server terputus. Periksa jaringan lalu coba lagi.")
+        } catch (e: Exception) {
+            ApiResult.Error(null, "Terjadi kesalahan aplikasi: ${e.message ?: "tidak diketahui"}")
+        }
+    }
+
+    private fun parseErrorMessage(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            gson.fromJson(raw, ErrorResponse::class.java)?.pesan?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun formatHttpError(code: Int, serverMessage: String?, endpointLabel: String): String {
+        return when (code) {
+            400 -> serverMessage ?: "Permintaan tidak valid (400). Periksa format data atau parameter."
+            401 -> "Autentikasi gagal (401). Periksa username dan kata sandi akun uji."
+            404 -> serverMessage ?: "Data atau jalur API tidak ditemukan (404). Periksa ID pesanan atau URL server."
+            409 -> serverMessage ?: "Konflik data (409). Periksa transisi status atau Idempotency-Key."
+            415 -> serverMessage ?: "Format konten tidak didukung (415). Pastikan Content-Type application/json."
+            422 -> serverMessage ?: "Data tidak dapat diproses (422). Periksa nomor meja, porsi, kode menu, atau status."
+            500 -> {
+                val waktu = logTimeFormatter.format(Instant.now())
+                "Gangguan server (500). Endpoint: $endpointLabel | Waktu: $waktu"
+            }
+            else -> serverMessage ?: "Permintaan gagal dengan kode HTTP $code."
+        }
+    }
+}
