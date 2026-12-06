@@ -259,6 +259,47 @@ class RestoranViewModel(
         )
     }
 
+    // --- Riwayat Pesanan ---
+
+    fun loadRiwayat(reset: Boolean = true) {
+        val current = _riwayatState.value
+        if (reset && current.isLoading) return
+        if (!reset && (current.isLoadingMore || current.nextCursor == null)) return
+
+        val cursor = if (reset) null else current.nextCursor
+        viewModelScope.launch {
+            _riwayatState.update {
+                if (reset) it.copy(isLoading = true, error = null)
+                else it.copy(isLoadingMore = true, error = null)
+            }
+
+            when (val res = repository.getDaftarPesanan(sebelum = cursor)) {
+                is ApiResult.Success -> {
+                    _riwayatState.update { state ->
+                        val mergedMap = LinkedHashMap<String, PesananSummary>()
+                        if (!reset) {
+                            state.orders.forEach { mergedMap[it.id] = it }
+                        }
+                        res.data.data.forEach { mergedMap.putIfAbsent(it.id, it) }
+                        state.copy(
+                            orders = mergedMap.values.toList(),
+                            nextCursor = res.data.sebelumBerikutnya,
+                            isLoading = false,
+                            isLoadingMore = false,
+                            error = null,
+                            hasLoadedOnce = true
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    _riwayatState.update {
+                        it.copy(isLoading = false, isLoadingMore = false, error = res.message)
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
