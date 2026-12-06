@@ -54,3 +54,21 @@ data class PesananListResponse(
 data class PesananDetailResponse(
     @SerializedName("data") val data: PesananDetail
 )
+
+data class UpdateStatusRequest(
+    @SerializedName("status") val status: String
+)
+
+data class ErrorResponse(
+    @SerializedName("pesan") val pesan: String?
+)
+
+data class StatistikHarian(
+    val tanggal: String,
+    val totalPesanan: Int,
+    val jumlahBaru: Int,
+    val jumlahDiproses: Int,
+    val jumlahSelesai: Int,
+    val jumlahDibatalkan: Int,
+    val totalRupiahSelesai: Long
+)
