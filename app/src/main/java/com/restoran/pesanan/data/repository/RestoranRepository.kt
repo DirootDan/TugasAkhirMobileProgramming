@@ -36,6 +36,15 @@ class RestoranRepository(
         return execute("GET menu.php", { serviceProvider().getMenu() }) { it.data }
     }
 
+    suspend fun buatPesanan(
+        idempotencyKey: String,
+        request: BuatPesananRequest
+    ): ApiResult<PesananDetail> {
+        return execute("POST pesanan.php", {
+            serviceProvider().buatPesanan(idempotencyKey = idempotencyKey, body = request)
+        }) { it.data }
+    }
+
     private suspend fun <T, R> execute(
         endpointLabel: String,
         call: suspend () -> Response<T>,
