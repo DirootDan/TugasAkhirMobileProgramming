@@ -59,6 +59,12 @@ class RestoranRepository(
         }) { it }
     }
 
+    suspend fun getDetailPesanan(id: String): ApiResult<PesananDetail> {
+        return execute("GET pesanan.php?id=$id", {
+            serviceProvider().getDetailPesanan(id = id)
+        }) { it.data }
+    }
+
     private suspend fun <T, R> execute(
         endpointLabel: String,
         call: suspend () -> Response<T>,
