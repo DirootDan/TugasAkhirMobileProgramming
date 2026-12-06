@@ -152,6 +152,30 @@ class RestoranViewModel(
         _statistikState.value = StatistikUiState()
     }
 
+    // --- Menu ---
+
+    fun loadMenu() {
+        if (_menuState.value.isLoading) return
+        viewModelScope.launch {
+            _menuState.update { it.copy(isLoading = true, error = null) }
+            when (val res = repository.getMenu()) {
+                is ApiResult.Success -> {
+                    _menuState.update {
+                        it.copy(
+                            items = res.data,
+                            isLoading = false,
+                            error = null,
+                            hasLoadedOnce = true
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    _menuState.update { it.copy(isLoading = false, error = res.message) }
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
