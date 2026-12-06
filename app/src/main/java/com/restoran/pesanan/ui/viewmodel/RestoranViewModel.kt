@@ -176,6 +176,34 @@ class RestoranViewModel(
         }
     }
 
+    // --- Buat Pesanan ---
+
+    fun updateNomorMeja(value: String) {
+        _buatPesananState.update {
+            it.copy(
+                nomorMeja = value,
+                validationError = null,
+                submitError = null
+            )
+        }
+    }
+
+    fun updateItemQuantity(kodeMakanan: String, newQty: Int) {
+        _buatPesananState.update { state ->
+            val updated = state.quantities.toMutableMap()
+            if (newQty <= 0) {
+                updated.remove(kodeMakanan)
+            } else {
+                updated[kodeMakanan] = newQty.coerceAtMost(OrderValidator.MAX_PORSI)
+            }
+            state.copy(
+                quantities = updated,
+                validationError = null,
+                submitError = null
+            )
+        }
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
