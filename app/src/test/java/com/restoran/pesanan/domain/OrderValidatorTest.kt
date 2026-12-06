@@ -46,4 +46,31 @@ class OrderValidatorTest {
         )
         assertTrue(overflow is ValidationResult.Invalid)
     }
+
+    @Test
+    fun `enforces status transition rules`() {
+        assertEquals(listOf("diproses", "dibatalkan"), OrderValidator.allowedNextStatuses("baru"))
+        assertEquals(listOf("selesai"), OrderValidator.allowedNextStatuses("diproses"))
+        assertEquals(emptyList<String>(), OrderValidator.allowedNextStatuses("selesai"))
+        assertEquals(emptyList<String>(), OrderValidator.allowedNextStatuses("dibatalkan"))
+    }
+
+    @Test
+    fun `computes daily stats with deduplication and finished total only`() {
+        val orders = listOf(
+            PesananSummary("10", 1, "selesai", "2026-11-25T05:00:00Z"),
+            PesananSummary("10", 1, "selesai", "2026-11-25T05:00:00Z"), // duplicate ID
+            PesananSummary("11", 2, "diproses", "2026-11-25T06:00:00Z"),
+            PesananSummary("12", 3, "dibatalkan", "2026-11-25T07:00:00Z")
+        )
+        val finishedTotals = mapOf("10" to 44000L)
+
+        val stats = OrderValidator.computeDailyStats("2026-11-25", orders, finishedTotals)
+        assertEquals(3, stats.totalPesanan)
+        assertEquals(0, stats.jumlahBaru)
+        assertEquals(1, stats.jumlahDiproses)
+        assertEquals(1, stats.jumlahSelesai)
+        assertEquals(1, stats.jumlahDibatalkan)
+        assertEquals(44000L, stats.totalRupiahSelesai)
+    }
 }
