@@ -1,0 +1,113 @@
+package com.restoran.pesanan.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.restoran.pesanan.BuildConfig
+import com.restoran.pesanan.data.auth.AuthStore
+import com.restoran.pesanan.data.model.BuatPesananRequest
+import com.restoran.pesanan.data.model.MenuItem
+import com.restoran.pesanan.data.model.PesananDetail
+import com.restoran.pesanan.data.model.PesananItemRequest
+import com.restoran.pesanan.data.model.PesananSummary
+import com.restoran.pesanan.data.model.StatistikHarian
+import com.restoran.pesanan.data.repository.ApiResult
+import com.restoran.pesanan.data.repository.RestoranRepository
+import com.restoran.pesanan.domain.OrderValidator
+import com.restoran.pesanan.domain.ValidationResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+data class AuthUiState(
+    val baseUrl: String = BuildConfig.API_BASE_URL,
+    val username: String = "",
+    val password: String = "",
+    val isLoggedIn: Boolean = false,
+    val isLoading: Boolean = false,
+    val error: String? = null
+)
+
+data class MenuUiState(
+    val items: List<MenuItem> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: String? = null,
+    val hasLoadedOnce: Boolean = false
+)
+
+data class BuatPesananUiState(
+    val nomorMeja: String = "",
+    val quantities: Map<String, Int> = emptyMap(),
+    val idempotencyKey: String = UUID.randomUUID().toString(),
+    val isSubmitting: Boolean = false,
+    val validationError: String? = null,
+    val submitError: String? = null,
+    val lastResult: PesananDetail? = null,
+    val lastHttpCode: Int? = null
+)
+
+data class RiwayatUiState(
+    val orders: List<PesananSummary> = emptyList(),
+    val nextCursor: String? = null,
+    val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val error: String? = null,
+    val hasLoadedOnce: Boolean = false
+)
+
+data class DetailUiState(
+    val orderId: String? = null,
+    val detail: PesananDetail? = null,
+    val isLoading: Boolean = false,
+    val isUpdatingStatus: Boolean = false,
+    val error: String? = null,
+    val statusMessage: String? = null
+)
+
+data class StatistikUiState(
+    val selectedDate: LocalDate = LocalDate.now(ZoneId.of("Asia/Jakarta")),
+    val stats: StatistikHarian? = null,
+    val isLoading: Boolean = false,
+    val error: String? = null
+)
+
+class RestoranViewModel(
+    private val authStore: AuthStore,
+    private val repository: RestoranRepository
+) : ViewModel() {
+
+    private val _authState = MutableStateFlow(AuthUiState())
+    val authState: StateFlow<AuthUiState> = _authState.asStateFlow()
+
+    private val _menuState = MutableStateFlow(MenuUiState())
+    val menuState: StateFlow<MenuUiState> = _menuState.asStateFlow()
+
+    private val _buatPesananState = MutableStateFlow(BuatPesananUiState())
+    val buatPesananState: StateFlow<BuatPesananUiState> = _buatPesananState.asStateFlow()
+
+    private val _riwayatState = MutableStateFlow(RiwayatUiState())
+    val riwayatState: StateFlow<RiwayatUiState> = _riwayatState.asStateFlow()
+
+    private val _detailState = MutableStateFlow(DetailUiState())
+    val detailState: StateFlow<DetailUiState> = _detailState.asStateFlow()
+
+    private val _statistikState = MutableStateFlow(StatistikUiState())
+    val statistikState: StateFlow<StatistikUiState> = _statistikState.asStateFlow()
+
+
+    companion object {
+        fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
+            return object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return RestoranViewModel(authStore, repository) as T
+                }
+            }
+        }
+    }
+}
