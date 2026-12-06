@@ -65,6 +65,12 @@ class RestoranRepository(
         }) { it.data }
     }
 
+    suspend fun updateStatus(id: String, statusBaru: String): ApiResult<PesananDetail> {
+        return execute("PATCH pesanan.php?id=$id", {
+            serviceProvider().updateStatus(id = id, body = UpdateStatusRequest(status = statusBaru))
+        }) { it.data }
+    }
+
     private suspend fun <T, R> execute(
         endpointLabel: String,
         call: suspend () -> Response<T>,
