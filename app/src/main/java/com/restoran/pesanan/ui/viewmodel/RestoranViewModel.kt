@@ -107,6 +107,41 @@ class RestoranViewModel(
         }
     }
 
+    fun login() {
+        val current = _authState.value
+        val trimmedUrl = current.baseUrl.trim()
+        val trimmedUser = current.username.trim()
+        if (trimmedUrl.isEmpty() || (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://"))) {
+            _authState.update { it.copy(error = "Alamat API harus diawali http:// atau https://") }
+            return
+        }
+        if (trimmedUser.isEmpty() || current.password.isEmpty()) {
+            _authState.update { it.copy(error = "Username dan kata sandi wajib diisi.") }
+            return
+        }
+
+        authStore.update(trimmedUrl, trimmedUser, current.password)
+        viewModelScope.launch {
+            _authState.update { it.copy(isLoading = true, error = null) }
+            when (val res = repository.getMenu()) {
+                is ApiResult.Success -> {
+                    _authState.update { it.copy(isLoading = false, isLoggedIn = true, error = null) }
+                    _menuState.value = MenuUiState(
+                        items = res.data,
+                        isLoading = false,
+                        error = null,
+                        hasLoadedOnce = true
+                    )
+                    loadRiwayat(reset = true)
+                }
+                is ApiResult.Error -> {
+                    authStore.clearCredentials()
+                    _authState.update { it.copy(isLoading = false, isLoggedIn = false, error = res.message) }
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
