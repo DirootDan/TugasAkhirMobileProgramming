@@ -369,6 +369,40 @@ class RestoranViewModel(
         }
     }
 
+    // --- Statistik Harian ---
+
+    fun selectStatistikDate(date: LocalDate) {
+        _statistikState.update { it.copy(selectedDate = date, error = null) }
+    }
+
+    fun loadStatistikHarian() {
+        if (_statistikState.value.isLoading) return
+        val tanggalStr = _statistikState.value.selectedDate.toString() // YYYY-MM-DD
+        viewModelScope.launch {
+            _statistikState.update { it.copy(isLoading = true, error = null) }
+            when (val res = repository.ambilStatistikHarian(tanggalStr)) {
+                is ApiResult.Success -> {
+                    _statistikState.update {
+                        it.copy(
+                            stats = res.data,
+                            isLoading = false,
+                            error = null
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    _statistikState.update {
+                        it.copy(
+                            stats = null,
+                            isLoading = false,
+                            error = res.message
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
