@@ -108,3 +108,21 @@ object OrderValidator {
         )
     }
 }
+
+object Formatters {
+    private val rupiahFormat: NumberFormat = NumberFormat.getNumberInstance(Locale("in", "ID"))
+    private val wibZone: ZoneId = ZoneId.of("Asia/Jakarta")
+    private val wibDateTimeFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm 'WIB'", Locale("in", "ID"))
+
+    fun rupiah(amount: Long): String = "Rp${rupiahFormat.format(amount)}"
+    fun rupiah(amount: Int): String = rupiah(amount.toLong())
+
+    fun formatTimestampWib(isoUtc: String): String {
+        return try {
+            Instant.parse(isoUtc).atZone(wibZone).format(wibDateTimeFormatter)
+        } catch (_: Exception) {
+            isoUtc
+        }
+    }
+}
