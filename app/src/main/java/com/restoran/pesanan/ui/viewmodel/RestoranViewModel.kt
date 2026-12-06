@@ -142,6 +142,16 @@ class RestoranViewModel(
         }
     }
 
+    fun logout() {
+        authStore.clearCredentials()
+        _authState.update { it.copy(password = "", isLoggedIn = false, error = null) }
+        _menuState.value = MenuUiState()
+        _buatPesananState.value = BuatPesananUiState()
+        _riwayatState.value = RiwayatUiState()
+        _detailState.value = DetailUiState()
+        _statistikState.value = StatistikUiState()
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
