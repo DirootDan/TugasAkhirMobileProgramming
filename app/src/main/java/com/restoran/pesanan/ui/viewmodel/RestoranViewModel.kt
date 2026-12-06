@@ -99,6 +99,13 @@ class RestoranViewModel(
     private val _statistikState = MutableStateFlow(StatistikUiState())
     val statistikState: StateFlow<StatistikUiState> = _statistikState.asStateFlow()
 
+    // --- Auth ---
+
+    fun updateAuthInputs(baseUrl: String, username: String, password: String) {
+        _authState.update {
+            it.copy(baseUrl = baseUrl, username = username, password = password, error = null)
+        }
+    }
 
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
