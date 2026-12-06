@@ -62,4 +62,10 @@ object OrderValidator {
 
         return ValidationResult.Valid(nomorMeja = meja, items = normalized)
     }
+
+    fun allowedNextStatuses(currentStatus: String): List<String> = when (currentStatus) {
+        "baru" -> listOf("diproses", "dibatalkan")
+        "diproses" -> listOf("selesai")
+        else -> emptyList()
+    }
 }
