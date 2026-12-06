@@ -45,6 +45,20 @@ class RestoranRepository(
         }) { it.data }
     }
 
+    suspend fun getDaftarPesanan(
+        sebelum: String? = null,
+        tanggalAwal: String? = null,
+        tanggalAkhir: String? = null
+    ): ApiResult<PesananListResponse> {
+        return execute("GET pesanan.php", {
+            serviceProvider().getDaftarPesanan(
+                sebelum = sebelum,
+                tanggalAwal = tanggalAwal,
+                tanggalAkhir = tanggalAkhir
+            )
+        }) { it }
+    }
+
     private suspend fun <T, R> execute(
         endpointLabel: String,
         call: suspend () -> Response<T>,
