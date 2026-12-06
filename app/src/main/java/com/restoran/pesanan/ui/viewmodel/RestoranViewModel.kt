@@ -337,6 +337,38 @@ class RestoranViewModel(
         }
     }
 
+    fun updateStatusPesanan(id: String, statusBaru: String) {
+        if (_detailState.value.isUpdatingStatus) return
+        viewModelScope.launch {
+            _detailState.update { it.copy(isUpdatingStatus = true, error = null, statusMessage = null) }
+            when (val res = repository.updateStatus(id, statusBaru)) {
+                is ApiResult.Success -> {
+                    _detailState.update {
+                        it.copy(
+                            detail = res.data,
+                            isUpdatingStatus = false,
+                            error = null,
+                            statusMessage = "Status pesanan #${res.data.id} diperbarui menjadi ${res.data.status}."
+                        )
+                    }
+                    // Sinkronkan status pada daftar riwayat lokal
+                    _riwayatState.update { state ->
+                        state.copy(
+                            orders = state.orders.map { item ->
+                                if (item.id == res.data.id) item.copy(status = res.data.status) else item
+                            }
+                        )
+                    }
+                }
+                is ApiResult.Error -> {
+                    _detailState.update {
+                        it.copy(isUpdatingStatus = false, error = res.message)
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         fun factory(authStore: AuthStore, repository: RestoranRepository): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
